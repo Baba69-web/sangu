@@ -1,7 +1,8 @@
 import base64
 import hashlib
+import re
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import messagebox
 import mysql.connector as myl
 import random as r
 
@@ -23,123 +24,117 @@ TEXT_DIM = "#6b7280"
 SUCCESS = "#22c55e"
 DANGER = "#ef4444"
 SELECTION_BG = "#1e2433"
+ROW_ALT = "#101722"
 
 CATEGORY_CONFIG = {
-    "logins": {
-        "title": "Logins",
-        "singular": "Login",
-        "icon": "🔑",
-        "table": "logins",
-        "summary": ["name", "username", "uri"],
-        "fields": [
-            {"key": "name", "label": "Name", "kind": "text"},
-            {"key": "username", "label": "Username", "kind": "text"},
-            {"key": "password", "label": "Password", "kind": "secret", "store": "encoded"},
-            {"key": "uri", "label": "Website URL", "kind": "text"},
-            {"key": "notes", "label": "Notes", "kind": "multiline"},
-        ],
-        "sections": [("Login Details", ["name", "username", "password", "uri", "notes"])],
-    },
-    "cards": {
-        "title": "Cards",
-        "singular": "Card",
-        "icon": "💳",
-        "table": "cards",
-        "summary": ["card_name", "holder", "number"],
-        "fields": [
-            {"key": "card_name", "label": "Card Name", "kind": "text"},
-            {"key": "holder", "label": "Cardholder Name", "kind": "text"},
-            {"key": "number", "label": "Card Number", "kind": "secret", "store": "encoded"},
-            {"key": "expiry", "label": "Expiry (MM/YY)", "kind": "text"},
-            {"key": "cvv", "label": "CVV", "kind": "secret", "store": "encoded"},
-            {"key": "notes", "label": "Notes", "kind": "multiline"},
-        ],
-        "sections": [("Card Details", ["card_name", "holder", "number", "expiry", "cvv", "notes"])],
-    },
-    "identities": {
-        "title": "Identities",
-        "singular": "Identity",
-        "icon": '🎫', 
-        "table": "identities",
-        "summary": ["name", "email", "mobile"],
-        "fields": [
-            {"key": "name", "label": "Full Name", "kind": "text"},
-            {"key": "email", "label": "Email", "kind": "text"},
-            {"key": "mobile", "label": "Mobile Number", "kind": "text"},
-            {"key": "passport_number", "label": "Passport Number", "kind": "text"},
-            {"key": "voter_id", "label": "Voter ID", "kind": "text"},
-            {"key": "driving_license", "label": "Driving Licence", "kind": "text"},
-            {"key": "aadhar", "label": "Aadhar Number", "kind": "secret", "store": "encoded"},
-            {"key": "pan", "label": "PAN Number", "kind": "secret", "store": "encoded"},
-            {"key": "address", "label": "Address", "kind": "multiline"},
-            {"key": "bank_name", "label": "Bank Name", "kind": "text"},
-            {"key": "account_number", "label": "Bank Account Number", "kind": "secret", "store": "encoded"},
-            {"key": "ifsc", "label": "IFSC Code", "kind": "text"},
-            {"key": "account_type", "label": "Account Type", "kind": "text"},
-            {"key": "net_banking_user_id", "label": "Net Banking User ID", "kind": "text"},
-            {"key": "net_banking_password", "label": "Net Banking Password", "kind": "secret", "store": "encoded"},
-            {"key": "linked_card", "label": "Linked Card (Optional)", "kind": "text"},
-            {"key": "notes", "label": "Notes", "kind": "multiline"},
-        ],
-        "sections": [
-            ("Personal Details", ["name", "email", "mobile"]),
-            ("Documents", ["passport_number", "voter_id", "driving_license", "aadhar", "pan"]),
-            ("Address", ["address"]),
-            ("Bank Details", ["bank_name", "account_number", "ifsc", "account_type", "net_banking_user_id", "net_banking_password", "linked_card"]),
-            ("Notes", ["notes"]),
-        ],
-    },
-}
+    "logins": {"title": "Logins", "singular": "Login", "icon": "🔑", "table": "logins", "summary": ["name", "username", "uri"], "fields": [
+        {"key": "name", "label": "Name", "kind": "text", "required": True, "validator": "name"},
+        {"key": "username", "label": "Username", "kind": "text", "required": True, "validator": "username"},
+        {"key": "password", "label": "Password", "kind": "secret", "store": "encoded", "required": True},
+        {"key": "uri", "label": "Website URL", "kind": "text", "validator": "url"},
+        {"key": "notes", "label": "Notes", "kind": "multiline"}], "sections": [("Login Details", ["name", "username", "password", "uri", "notes"])]},
+    "cards": {"title": "Cards", "singular": "Card", "icon": "💳", "table": "cards", "summary": ["card_name", "holder", "number"], "fields": [
+        {"key": "card_name", "label": "Card Name", "kind": "text", "required": True},
+        {"key": "holder", "label": "Cardholder Name", "kind": "text", "required": True, "validator": "name"},
+        {"key": "number", "label": "Card Number", "kind": "secret", "store": "encoded", "required": True, "validator": "card"},
+        {"key": "expiry", "label": "Expiry (MM/YY)", "kind": "text", "required": True, "validator": "expiry"},
+        {"key": "cvv", "label": "CVV", "kind": "secret", "store": "encoded", "required": True, "validator": "cvv"},
+        {"key": "notes", "label": "Notes", "kind": "multiline"}], "sections": [("Card Details", ["card_name", "holder", "number", "expiry", "cvv", "notes"])]},
+    "identities": {"title": "Identities", "singular": "Identity", "icon": "🎫", "table": "identities", "summary": ["name", "email", "mobile"], "fields": [
+        {"key": "name", "label": "Full Name", "kind": "text", "required": True, "validator": "name"},
+        {"key": "email", "label": "Email", "kind": "text", "required": True, "validator": "email"},
+        {"key": "mobile", "label": "Mobile Number", "kind": "text", "required": True, "validator": "mobile"},
+        {"key": "passport_number", "label": "Passport Number", "kind": "text"}, {"key": "voter_id", "label": "Voter ID", "kind": "text"},
+        {"key": "driving_license", "label": "Driving Licence", "kind": "text"}, {"key": "aadhar", "label": "Aadhaar Number", "kind": "secret", "store": "encoded", "validator": "aadhaar"},
+        {"key": "pan", "label": "PAN Number", "kind": "secret", "store": "encoded", "validator": "pan"}, {"key": "address", "label": "Address", "kind": "multiline"},
+        {"key": "bank_name", "label": "Bank Name", "kind": "text"}, {"key": "account_number", "label": "Bank Account Number", "kind": "secret", "store": "encoded", "validator": "digits"},
+        {"key": "ifsc", "label": "IFSC Code", "kind": "text", "validator": "ifsc"}, {"key": "account_type", "label": "Account Type", "kind": "text"},
+        {"key": "net_banking_user_id", "label": "Net Banking User ID", "kind": "text"}, {"key": "net_banking_password", "label": "Net Banking Password", "kind": "secret", "store": "encoded"},
+        {"key": "linked_card", "label": "Linked Card (Optional)", "kind": "text"}, {"key": "notes", "label": "Notes", "kind": "multiline"}],
+        "sections": [("Personal Details", ["name", "email", "mobile"]), ("Documents", ["passport_number", "voter_id", "driving_license", "aadhar", "pan"]), ("Address", ["address"]), ("Bank Details", ["bank_name", "account_number", "ifsc", "account_type", "net_banking_user_id", "net_banking_password", "linked_card"]), ("Notes", ["notes"])]}}
 
 root = None
 current_category = "logins"
-sidebar_buttons = {}
-search_var = None
-sort_var = None
-content_canvas = None
-content_frame = None
-header_title = None
-header_subtitle = None
-add_button = None
-search_entry = None
 current_user = None
+current_history_id = None
+sidebar_buttons = {}
+search_var = sort_var = None
+content_frame = header_title = header_subtitle = add_button = search_entry = action_toolbar = None
 selected_record_id = None
-action_toolbar = None
 card_widgets_map = {}
+scroll_state = {}
+
 
 def encode_text(value):
-    if not value:
-        return ""
-    return base64.b64encode(value.encode("utf-8")).decode("utf-8")
+    return base64.b64encode(value.encode("utf-8")).decode("utf-8") if value else ""
+
 
 def decode_text(value):
-    if not value:
-        return ""
     try:
-        return base64.b64decode(value.encode("utf-8")).decode("utf-8")
+        return base64.b64decode(value.encode("utf-8")).decode("utf-8") if value else ""
     except Exception:
         return ""
+
 
 def hash_password(password):
     return hashlib.sha256(password.encode("utf-8")).hexdigest()
 
-def get_db_connection():
-    return myl.connect(host=DB_HOST, user=DB_USER, password=DB_PASSWORD, database=DB_NAME, use_pure=True)
+
+def get_db_connection(database=True):
+    kwargs = {"host": DB_HOST, "user": DB_USER, "password": DB_PASSWORD, "use_pure": True}
+    if database:
+        kwargs["database"] = DB_NAME
+    return myl.connect(**kwargs)
+
+
+def execute_db(query, params=(), fetch=False, one=False, dictionary=False, commit=False):
+    connection = cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=dictionary)
+        cursor.execute(query, params)
+        result = cursor.fetchone() if one else cursor.fetchall() if fetch else cursor.lastrowid
+        if commit:
+            connection.commit()
+        return result
+    except Exception as exc:
+        if connection:
+            connection.rollback()
+        raise exc
+    finally:
+        if cursor:
+            cursor.close()
+        if connection:
+            connection.close()
+
 
 def setup_database():
-    conn = myl.connect(host=DB_HOST, user=DB_USER, password=DB_PASSWORD, use_pure=True)
-    cursor = conn.cursor()
-    cursor.execute(f"CREATE DATABASE IF NOT EXISTS {DB_NAME}")
-    conn.close()
+    connection = cursor = None
+    try:
+        connection = get_db_connection(False)
+        cursor = connection.cursor()
+        cursor.execute(f"CREATE DATABASE IF NOT EXISTS {DB_NAME}")
+        connection.commit()
+    finally:
+        if cursor:
+            cursor.close()
+        if connection:
+            connection.close()
+    with open("schema.sql", "r", encoding="utf-8") as sql_file:
+        script = sql_file.read()
+    connection = cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+        for statement in [part.strip() for part in script.split(";") if part.strip() and not part.strip().upper().startswith("CREATE DATABASE") and not part.strip().upper().startswith("USE")]:
+            cursor.execute(statement)
+        connection.commit()
+    finally:
+        if cursor:
+            cursor.close()
+        if connection:
+            connection.close()
 
-    connection = get_db_connection()
-    cursor = connection.cursor()
-    cursor.execute("""CREATE TABLE IF NOT EXISTS users (id INT AUTO_INCREMENT PRIMARY KEY,username VARCHAR(100) UNIQUE NOT NULL,password_hash VARCHAR(64) NOT NULL)""")
-    cursor.execute("""CREATE TABLE IF NOT EXISTS logins (id INT PRIMARY KEY AUTO_INCREMENT,user_id INT,name VARCHAR(120),username VARCHAR(120),password TEXT,uri VARCHAR(255),notes TEXT)""")
-    cursor.execute("CREATE TABLE IF NOT EXISTS cards (id INT PRIMARY KEY AUTO_INCREMENT, user_id INT, card_name VARCHAR(120), holder VARCHAR(120), number TEXT, expiry VARCHAR(20), cvv TEXT, notes TEXT)")
-    cursor.execute("CREATE TABLE IF NOT EXISTS identities (id INT PRIMARY KEY AUTO_INCREMENT, user_id INT, name VARCHAR(120), email VARCHAR(120), mobile VARCHAR(30), passport_number VARCHAR(60), voter_id VARCHAR(60), driving_license VARCHAR(60), aadhar TEXT, pan TEXT, address TEXT, bank_name VARCHAR(120), account_number TEXT, ifsc VARCHAR(40), account_type VARCHAR(40), net_banking_user_id VARCHAR(120), net_banking_password TEXT, linked_card VARCHAR(120), notes TEXT)")
-    connection.commit()
-    connection.close()
 
 def pass_gen():
     l = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '!', '"', '#', '$', '%', '&', "'", '(', ')', '*', '+', ',', '-', '.', '/', ':', ';', '<', '=', '>', '?', '@', '[', '\\', ']', '^', '_', '`', '{', '|', '}', '~']
@@ -148,18 +143,19 @@ def pass_gen():
         pas = pas + r.choice(l)
     return pas
 
+
 def clear_window():
     for widget in root.winfo_children():
         widget.destroy()
 
-def is_secret(field):
-    return field.get("kind") == "secret"
 
-def is_multiline(field):
-    return field.get("kind") == "multiline"
+def is_secret(field): return field.get("kind") == "secret"
+def is_multiline(field): return field.get("kind") == "multiline"
+def current_user_id(): return current_user.get("id") if isinstance(current_user, dict) else None
+
 
 def create_entry(parent, *, value="", show="", readonly=False, width=None):
-    entry = tk.Entry(parent,bg=BG_INPUT,fg=TEXT_MAIN,insertbackground=TEXT_MAIN,relief="flat",font=("Segoe UI", 10),highlightthickness=1,highlightbackground=BG_BORDER,highlightcolor=ACCENT,disabledforeground=TEXT_MAIN,readonlybackground=BG_INPUT,show=show,)
+    entry = tk.Entry(parent, bg=BG_INPUT, fg=TEXT_MAIN, insertbackground=TEXT_MAIN, relief="flat", font=("Segoe UI", 10), highlightthickness=2, highlightbackground=ACCENT, highlightcolor=ACCENT, disabledforeground=TEXT_MAIN, readonlybackground=BG_INPUT, show=show)
     if width is not None:
         entry.configure(width=width)
     if value is not None:
@@ -168,848 +164,495 @@ def create_entry(parent, *, value="", show="", readonly=False, width=None):
         entry.configure(state="readonly")
     return entry
 
+
 def create_text(parent, *, value="", height=4):
-    text = tk.Text(parent,height=height,bg=BG_INPUT,fg=TEXT_MAIN,insertbackground=TEXT_MAIN,relief="flat",wrap="word",font=("Segoe UI", 10),highlightthickness=1,highlightbackground=BG_BORDER,highlightcolor=ACCENT,)
+    text = tk.Text(parent, height=height, bg=BG_INPUT, fg=TEXT_MAIN, insertbackground=TEXT_MAIN, relief="flat", wrap="word", font=("Segoe UI", 10), highlightthickness=2, highlightbackground=ACCENT, highlightcolor=ACCENT)
     if value:
         text.insert("1.0", value)
     return text
 
-def mask_value(value):
-    clean_value = (value or "").strip()
-    if not clean_value:
-        return "-"
-    return "•" * len(clean_value)
 
-def preview_text(category, record):
-    config = CATEGORY_CONFIG[category]
-    values = []
-    for key in config["summary"]:
-        value = record.get(key) or ""
-        if value:
-            values.append(value)
-    if not values:
-        return "No details yet"
-    if category == "cards" and record.get("number"):
-        return mask_value(record.get("number"))
-    return values[0] if len(values) == 1 else values[1]
+def validate_value(label, value, validator, required=False):
+    if required and not value:
+        return f"{label} is required."
+    if not value:
+        return None
+    checks = {
+        "name": (r"^[A-Za-z .']+$", f"{label} can contain only alphabets, spaces, dot, and apostrophe."),
+        "username": (r"^\w+$", f"{label} can contain only letters, numbers, and underscore; no spaces."),
+        "email": (r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$", "Enter a valid email address."),
+        "mobile": (r"^\d{10}$", "Mobile number must be exactly 10 digits."),
+        "aadhaar": (r"^\d{12}$", "Aadhaar number must be exactly 12 digits."),
+        "pan": (r"^[A-Z]{5}\d{4}[A-Z]$", "PAN must use ABCDE1234F format."),
+        "ifsc": (r"^[A-Z]{4}0[A-Z0-9]{6}$", "IFSC must be in a valid format, e.g. ABCD0123456."),
+        "card": (r"^\d{13,19}$", "Card number must contain only digits and be 13 to 19 digits long."),
+        "cvv": (r"^\d{3,4}$", "CVV must be 3 or 4 digits."),
+        "expiry": (r"^(0[1-9]|1[0-2])/\d{2}$", "Expiry must be MM/YY with a valid month."),
+        "url": (r"^(https?://)?([A-Za-z0-9-]+\.)+[A-Za-z]{2,}(/.*)?$", "Enter a valid website URL."),
+        "digits": (r"^\d+$", f"{label} must contain digits only."),
+    }
+    pattern, error = checks.get(validator, (None, None))
+    return None if not pattern or re.match(pattern, value) else error
+
+
+def validate_payload(config, values):
+    for field in config["fields"]:
+        error = validate_value(field["label"], values.get(field["key"], ""), field.get("validator"), field.get("required", False))
+        if error:
+            return error
+    return None
+
+
+def validate_registration(username, password, name, email, mobile):
+    for label, value, validator, required in [("Full Name", name, "name", True), ("Username", username, "username", True), ("Email", email, "email", True), ("Mobile", mobile, "mobile", True)]:
+        error = validate_value(label, value, validator, required)
+        if error:
+            return error
+    if len(password) < 6:
+        return "Account password must be at least 6 characters."
+    if username.lower() == "admin":
+        return "Username 'admin' is reserved."
+    duplicate = execute_db("SELECT u.username, i.email, i.mobile FROM users u LEFT JOIN identities i ON i.user_id=u.id WHERE u.username=%s OR i.email=%s OR i.mobile=%s LIMIT 1", (username, email, mobile), fetch=True, one=True, dictionary=True)
+    if duplicate:
+        if duplicate.get("username") == username:
+            return "Username already exists."
+        if duplicate.get("email") == email:
+            return "Email address already exists."
+        return "Mobile number already exists."
+    return None
+
 
 def register_user(username, password, name, email, mobile):
+    connection = cursor = None
     try:
         connection = get_db_connection()
         cursor = connection.cursor()
-        
         cursor.execute("INSERT INTO users (username, password_hash) VALUES (%s, %s)", (username, hash_password(password)))
         user_id = cursor.lastrowid
-        
-        cursor.execute(
-            "INSERT INTO identities (user_id, name, email, mobile) VALUES (%s, %s, %s, %s)", 
-            (user_id, name, email, mobile)
-        )
-        
+        cursor.execute("INSERT INTO identities (user_id, name, email, mobile) VALUES (%s, %s, %s, %s)", (user_id, name, email, mobile))
         connection.commit()
-        connection.close()
         return True
-    except Exception as e:
-        print(f"Registration Error: {e}")
+    except Exception as exc:
+        if connection:
+            connection.rollback()
+        messagebox.showerror("Register", f"Could not create account: {exc}")
         return False
+    finally:
+        if cursor:
+            cursor.close()
+        if connection:
+            connection.close()
+
+
+def start_login_history(user, status):
+    global current_history_id
+    if user.get("role") == "admin":
+        current_history_id = None
+        return
+    current_history_id = execute_db("INSERT INTO login_history (user_id, username, full_name, status) VALUES (%s,%s,%s,%s)", (user["id"], user["username"], user.get("full_name", ""), status), commit=True)
+
+
+def finish_login_history():
+    global current_history_id
+    if current_history_id:
+        execute_db("UPDATE login_history SET logout_time=CURRENT_TIMESTAMP, status='Logged Out' WHERE history_id=%s", (current_history_id,), commit=True)
+        current_history_id = None
+
 
 def verify_login(username, password):
-    connection = get_db_connection()
-    cursor = connection.cursor(dictionary=True)
-    cursor.execute("SELECT * FROM users WHERE username=%s", (username,))
-    user = cursor.fetchone()
-    connection.close()
-    if not user:
-        return False
-    return user["password_hash"] == hash_password(password)
+    user = execute_db("SELECT u.id, u.username, u.password_hash, COALESCE(MIN(i.name),'') full_name FROM users u LEFT JOIN identities i ON i.user_id=u.id WHERE u.username=%s GROUP BY u.id,u.username,u.password_hash", (username,), fetch=True, one=True, dictionary=True)
+    if user and user["password_hash"] == hash_password(password):
+        return {"id": user["id"], "username": user["username"], "full_name": user["full_name"], "role": "user"}
+    return None
+
 
 def show_register_screen():
-    clear_window()
-    root.configure(bg="#0f1220")
-
-    outer = tk.Frame(root, bg="#0f1220")
-    outer.pack(fill="both", expand=True)
-
-    card = tk.Frame(outer, bg=BG_CARD, highlightbackground=BG_BORDER, highlightthickness=1)
-    card.place(relx=0.5, rely=0.5, anchor="center", width=450, height=720)
-
+    clear_window(); root.configure(bg="#0f1220")
+    outer = tk.Frame(root, bg="#0f1220"); outer.pack(fill="both", expand=True)
+    card = tk.Frame(outer, bg=BG_CARD, highlightbackground=BG_BORDER, highlightthickness=1); card.place(relx=0.5, rely=0.5, anchor="center", width=450, height=720)
     tk.Label(card, text="📝", font=("Segoe UI Emoji", 34), bg=BG_CARD, fg=ACCENT).pack(pady=(20, 10))
     tk.Label(card, text="Create Account", font=("Segoe UI", 22, "bold"), bg=BG_CARD, fg=TEXT_MAIN).pack(pady=(0, 10))
     tk.Label(card, text="Fill out your primary identity details below.", font=("Segoe UI", 9), bg=BG_CARD, fg=TEXT_MUTED).pack(pady=(0, 20))
-
-    name_frame = tk.Frame(card, bg=BG_CARD)
-    name_frame.pack(fill="x", padx=32, pady=(0, 8))
-    tk.Label(name_frame, text="Full Name:", font=("Segoe UI", 10, "bold"), bg=BG_CARD, fg=TEXT_MAIN).pack(anchor="w", pady=(0, 2))
-    name_entry = create_entry(name_frame, width=28)
-    name_entry.pack(fill="x", ipady=7)
-
-    email_frame = tk.Frame(card, bg=BG_CARD)
-    email_frame.pack(fill="x", padx=32, pady=(0, 8))
-    tk.Label(email_frame, text="Email Address:", font=("Segoe UI", 10, "bold"), bg=BG_CARD, fg=TEXT_MAIN).pack(anchor="w", pady=(0, 2))
-    email_entry = create_entry(email_frame, width=28)
-    email_entry.pack(fill="x", ipady=7)
-
-    mobile_frame = tk.Frame(card, bg=BG_CARD)
-    mobile_frame.pack(fill="x", padx=32, pady=(0, 12))
-    tk.Label(mobile_frame, text="Mobile Number:", font=("Segoe UI", 10, "bold"), bg=BG_CARD, fg=TEXT_MAIN).pack(anchor="w", pady=(0, 2))
-    mobile_entry = create_entry(mobile_frame, width=28)
-    mobile_entry.pack(fill="x", ipady=7)
-
-    username_frame = tk.Frame(card, bg=BG_CARD)
-    username_frame.pack(fill="x", padx=32, pady=(0, 8))
-    tk.Label(username_frame, text="Username:", font=("Segoe UI", 10, "bold"), bg=BG_CARD, fg=TEXT_MAIN).pack(anchor="w", pady=(0, 2))
-    username_entry = create_entry(username_frame, width=28)
-    username_entry.pack(fill="x", ipady=7)
-    password_frame = tk.Frame(card, bg=BG_CARD)
-    password_frame.pack(fill="x", padx=32, pady=(0, 15))
-    tk.Label(password_frame, text="Password:", font=("Segoe UI", 10, "bold"), bg=BG_CARD, fg=TEXT_MAIN).pack(anchor="w", pady=(0, 2))
-    password_entry = create_entry(password_frame, show="*", width=28)
-    password_entry.pack(fill="x", ipady=7)
-    
+    entries = {}
+    for key, label, show in [("name", "Full Name:", ""), ("email", "Email Address:", ""), ("mobile", "Mobile Number:", ""), ("username", "Username:", ""), ("password", "Password:", "*")]:
+        frame = tk.Frame(card, bg=BG_CARD); frame.pack(fill="x", padx=32, pady=(0, 8 if key != "password" else 15))
+        tk.Label(frame, text=label, font=("Segoe UI", 10, "bold"), bg=BG_CARD, fg=TEXT_MAIN).pack(anchor="w", pady=(0, 2))
+        entries[key] = create_entry(frame, show=show, width=28); entries[key].pack(fill="x", ipady=7)
     def register():
-        full_name = name_entry.get().strip()
-        email = email_entry.get().strip()
-        mobile = mobile_entry.get().strip()
-        uname = username_entry.get().strip()
-        pwd = password_entry.get().strip()
-        
-        if not uname or not pwd or not full_name or not email or not mobile:
-            messagebox.showerror("Register", "Please fill in all identity and credential fields.")
-            return
-            
-        if uname.lower() == 'admin':
-            messagebox.showerror("Register", "Username 'admin' is reserved.")
-            return
-
-        if register_user(uname, pwd, full_name, email, mobile):
-            messagebox.showinfo("Success", "Account created successfully!")
-            show_login_screen()
-        else:
-            messagebox.showerror("Register", "Username already exists or database failed.")
-
-    def quitt():
-        root.destroy()
-
+        data = {k: v.get().strip() for k, v in entries.items()}
+        error = validate_registration(data["username"], data["password"], data["name"], data["email"], data["mobile"])
+        if error:
+            messagebox.showerror("Register", error); return
+        if register_user(data["username"], data["password"], data["name"], data["email"], data["mobile"]):
+            messagebox.showinfo("Success", "Account created successfully!"); show_login_screen()
+    root.bind("<Return>", lambda _event: register())
     tk.Button(card, text="Register", command=register, bg=ACCENT, fg="white", relief="flat", font=("Segoe UI", 11, "bold"), activebackground=ACCENT_DARK, activeforeground="white").pack(fill="x", padx=32, pady=(5, 10), ipady=8)
     tk.Button(card, text="Back to Login", command=show_login_screen, bg=BG_INPUT, fg=TEXT_MAIN, relief="flat", font=("Segoe UI", 11, "bold"), activebackground=BG_BORDER, activeforeground=TEXT_MAIN).pack(fill="x", padx=32, ipady=8)
-    tk.Button(root, text="Quit", command=quitt, bg='red', fg="white", relief="flat", font=("Segoe UI", 11, "bold"), activebackground=ACCENT_DARK, activeforeground="white").place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=10)
+    tk.Button(root, text="Quit", command=root.destroy, bg='red', fg="white", relief="flat", font=("Segoe UI", 11, "bold"), activebackground=ACCENT_DARK, activeforeground="white").place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=10)
+
 
 def show_login_screen():
-    clear_window()
-    root.configure(bg="#0f1220")
-    outer = tk.Frame(root, bg="#0f1220")
-    outer.pack(fill="both", expand=True)
-    card = tk.Frame(outer, bg=BG_CARD, highlightbackground=BG_BORDER, highlightthickness=1)
-    card.place(relx=0.5, rely=0.5, anchor="center", width=450, height=500)
-
+    global current_user
+    finish_login_history(); current_user = None
+    clear_window(); root.configure(bg="#0f1220")
+    outer = tk.Frame(root, bg="#0f1220"); outer.pack(fill="both", expand=True)
+    card = tk.Frame(outer, bg=BG_CARD, highlightbackground=BG_BORDER, highlightthickness=1); card.place(relx=0.5, rely=0.5, anchor="center", width=450, height=500)
     tk.Label(card, text="🔐", font=("Segoe UI Emoji", 34), bg=BG_CARD, fg=ACCENT).pack(pady=(20, 10))
     tk.Label(card, text="CredVault Login", font=("Segoe UI", 22, "bold"), bg=BG_CARD, fg=TEXT_MAIN).pack()
     tk.Label(card, text="Login to continue", bg=BG_CARD, fg=TEXT_MUTED).pack(pady=(0, 20))
-
-    username_frame = tk.Frame(card, bg=BG_CARD)
-    username_frame.pack(fill="x", padx=32, pady=(0, 10))
-    tk.Label(username_frame, text="Username:", font=("Segoe UI", 10, "bold"), bg=BG_CARD, fg=TEXT_MAIN).pack(anchor="w", pady=(0, 2))
-    username_entry = create_entry(username_frame, width=28)
-    username_entry.pack(fill="x", ipady=9)
-
-    password_frame = tk.Frame(card, bg=BG_CARD)
-    password_frame.pack(fill="x", padx=32, pady=(0, 15))
-    tk.Label(password_frame, text="Password:", font=("Segoe UI", 10, "bold"), bg=BG_CARD, fg=TEXT_MAIN).pack(anchor="w", pady=(0, 2))
-    password_entry = create_entry(password_frame, show="*", width=28)
-    password_entry.pack(fill="x", ipady=9)
-
+    username_entry = password_entry = None
+    frames = []
+    for label in ["Username:", "Password:"]:
+        frame = tk.Frame(card, bg=BG_CARD); frame.pack(fill="x", padx=32, pady=(0, 10 if label.startswith("Username") else 15)); frames.append(frame)
+        tk.Label(frame, text=label, font=("Segoe UI", 10, "bold"), bg=BG_CARD, fg=TEXT_MAIN).pack(anchor="w", pady=(0, 2))
+    username_entry = create_entry(frames[0], width=28); username_entry.pack(fill="x", ipady=9)
+    password_entry = create_entry(frames[1], show="*", width=28); password_entry.pack(fill="x", ipady=9)
     def login():
         global current_user
-        uname = username_entry.get().strip()
-        pwd = password_entry.get().strip()
-        
+        uname = username_entry.get().strip(); pwd = password_entry.get().strip()
         if uname == "admin" and pwd == "root":
-            current_user = "admin"
-            show_admin_dashboard()
-            return
-        if verify_login(uname, pwd):
-            current_user = uname
-            show_dashboard()
+            current_user = {"id": 0, "username": "admin", "full_name": "Administrator", "role": "admin"}; show_admin_dashboard(); return
+        user = verify_login(uname, pwd)
+        if user:
+            current_user = user; start_login_history(user, "Active"); show_dashboard()
         else:
             messagebox.showerror("Login Failed", "Invalid username or password.")
-
-    def quitt():
-        root.destroy()
-
+    root.bind("<Return>", lambda _event: login())
     tk.Button(card, text="Sign In", command=login, bg=ACCENT, fg="white", relief="flat", font=("Segoe UI", 11, "bold"), activebackground=ACCENT_DARK, activeforeground="white").pack(fill="x", padx=32, pady=10, ipady=8)
     tk.Button(card, text="Create Account", command=show_register_screen, bg=BG_INPUT, fg=TEXT_MAIN, relief="flat", font=("Segoe UI", 11, "bold"), activebackground=BG_BORDER, activeforeground=TEXT_MAIN).pack(fill="x", padx=32, pady=5, ipady=8)
-    tk.Button(root, text="Quit", command=quitt, bg=DANGER, fg="white", relief="flat", font=("Segoe UI", 11, "bold"), activebackground=ACCENT_DARK, activeforeground="white").place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=10)
+    tk.Button(root, text="Quit", command=root.destroy, bg=DANGER, fg="white", relief="flat", font=("Segoe UI", 11, "bold"), activebackground=ACCENT_DARK, activeforeground="white").place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=10)
+
+
+def make_scroll_area(parent, bg):
+    holder = tk.Frame(parent, bg=bg); holder.pack(fill="both", expand=True, padx=24, pady=(0, 20))
+    frame = tk.Frame(holder, bg=bg); frame.pack(fill="both", expand=True)
+    scroll_state[frame] = {"offset": 0, "items": [], "renderer": None, "page": 12}
+    frame.bind("<MouseWheel>", lambda event, f=frame: scroll_area(f, -1 if event.delta > 0 else 1))
+    frame.bind("<Button-4>", lambda _event, f=frame: scroll_area(f, -1))
+    frame.bind("<Button-5>", lambda _event, f=frame: scroll_area(f, 1))
+    return frame
+
+
+def scroll_area(frame, direction):
+    state = scroll_state.get(frame)
+    if not state:
+        return
+    max_offset = max(0, len(state["items"]) - state["page"])
+    state["offset"] = max(0, min(max_offset, state["offset"] + direction))
+    if state.get("renderer"):
+        state["renderer"]()
+
 
 def fetch_admin_data():
-    connection = get_db_connection()
-    cursor = connection.cursor(dictionary=True)
-    cursor.execute('SELECT u.id, u.username, MIN(i.name) as name, MIN(i.email) as email, MIN(i.mobile) as mobile FROM users u LEFT JOIN identities i ON u.id = i.user_idWHERE u.username != 'admin'GROUP BY u.id, u.username')
-    data = cursor.fetchall()
-    connection.close()
-    return data
+    return execute_db("""SELECT u.id, u.username, COALESCE(MIN(i.name),'N/A') name, COALESCE(MIN(i.email),'N/A') email, COALESCE(MIN(i.mobile),'N/A') mobile,
+        COALESCE(MAX(lh.login_time),'') last_login, COALESCE(MAX(lh.logout_time),'') last_logout,
+        CASE WHEN SUM(lh.status='Active') > 0 THEN 'Active' ELSE 'Logged Out' END status, u.created_at
+        FROM users u LEFT JOIN identities i ON u.id=i.user_id LEFT JOIN login_history lh ON lh.user_id=u.id
+        WHERE u.username <> 'admin' GROUP BY u.id,u.username,u.created_at ORDER BY u.id""", fetch=True, dictionary=True)
+
 
 def show_admin_dashboard():
-    clear_window()
-    root.configure(bg=BG_MAIN)
-    header = tk.Frame(root, bg=BG_SIDEBAR, height=90)
-    header.pack(fill="x")
-    header.pack_propagate(False)
+    clear_window(); root.configure(bg=BG_MAIN)
+    header = tk.Frame(root, bg=BG_SIDEBAR, height=90); header.pack(fill="x"); header.pack_propagate(False)
     tk.Label(header, text="🛡 Admin Dashboard - User Identities", font=("Segoe UI", 22, "bold"), bg=BG_SIDEBAR, fg=TEXT_MAIN).pack(side="left", padx=24, pady=20)
     tk.Button(header, text="Secure Logout", command=show_login_screen, bg=DANGER, fg="white", font=("Segoe UI", 10, "bold"), relief="flat", activebackground=ACCENT_DARK, activeforeground="white").pack(side="right", padx=24, pady=24, ipadx=10, ipady=5)
-    content_frame = tk.Frame(root, bg=BG_MAIN, padx=24, pady=24)
-    content_frame.pack(fill="both", expand=True)
-    tk.Label(content_frame, text="Registered Users Platform Overview", font=("Segoe UI", 14, "bold"), bg=BG_MAIN, fg=TEXT_MUTED).pack(anchor="w", pady=(0, 15))
-    style = ttk.Style()
-    style.theme_use("clam")
-    style.configure("Treeview", background=BG_INPUT, foreground=TEXT_MAIN, fieldbackground=BG_INPUT, borderwidth=0, rowheight=35, font=("Segoe UI", 10))
-    style.configure("Treeview.Heading", background=BG_BORDER, foreground=TEXT_MAIN, borderwidth=0, font=("Segoe UI", 11, "bold"), padding=5)
-    style.map('Treeview', background=[('selected', ACCENT)])
-    tree_frame = tk.Frame(content_frame, highlightthickness=1, highlightbackground=BG_BORDER)
-    tree_frame.pack(fill="both", expand=True)
-    cols = ("id", "username", "name", "email", "mobile")
-    tree = ttk.Treeview(tree_frame, columns=cols, show="headings", height=15)
-    tree.heading("id", text="User ID")
-    tree.heading("username", text="System Username")
-    tree.heading("name", text="Full Name")
-    tree.heading("email", text="Email Address")
-    tree.heading("mobile", text="Mobile Number")
-    tree.column("id", width=80, anchor="center")
-    tree.column("username", width=150, anchor="w")
-    tree.column("name", width=200, anchor="w")
-    tree.column("email", width=250, anchor="w")
-    tree.column("mobile", width=150, anchor="center")
-    scrollbar = ttk.Scrollbar(tree_frame, orient="vertical", command=tree.yview)
-    tree.configure(yscrollcommand=scrollbar.set)
-    tree.pack(side="left", fill="both", expand=True)
-    scrollbar.pack(side="right", fill="y")
-    data = fetch_admin_data()
-    for row in data:
-        display_name = row["name"] if row["name"] else "N/A"
-        display_email = row["email"] if row["email"] else "N/A"
-        display_mobile = row["mobile"] if row["mobile"] else "N/A"
-        tree.insert("", "end", values=(row["id"], row["username"], display_name, display_email, display_mobile))
+    area = tk.Frame(root, bg=BG_MAIN, padx=24, pady=24); area.pack(fill="both", expand=True)
+    tk.Label(area, text="Registered Users Platform Overview", font=("Segoe UI", 14, "bold"), bg=BG_MAIN, fg=TEXT_MUTED).pack(anchor="w", pady=(0, 15))
+    table = make_scroll_area(area, BG_MAIN); headers = ["User ID", "Username", "Full Name", "Email", "Mobile", "Last Login", "Last Logout", "Current Status", "Registered Date"]
+    widths = [8, 16, 20, 28, 14, 20, 20, 14, 20]
+    render_table(table, headers, fetch_admin_data(), ["id", "username", "name", "email", "mobile", "last_login", "last_logout", "status", "created_at"], widths)
+
+
+def render_table(parent, headers, rows, keys, widths):
+    for widget in parent.winfo_children(): widget.destroy()
+    header = tk.Frame(parent, bg=BG_BORDER, highlightbackground=ACCENT, highlightthickness=1); header.pack(fill="x")
+    for col, text in enumerate(headers):
+        tk.Label(header, text=text, width=widths[col], bg=BG_BORDER, fg=TEXT_MAIN, font=("Segoe UI", 9, "bold"), padx=6, pady=10, anchor="w").grid(row=0, column=col, sticky="ew")
+    for idx, row in enumerate(rows):
+        bg = BG_CARD if idx % 2 == 0 else ROW_ALT
+        line = tk.Frame(parent, bg=bg, highlightbackground=BG_BORDER, highlightthickness=1); line.pack(fill="x", pady=(4, 0))
+        for col, key in enumerate(keys):
+            tk.Label(line, text=str(row.get(key) or "N/A"), width=widths[col], bg=bg, fg=TEXT_MAIN, font=("Segoe UI", 9), padx=6, pady=9, anchor="w").grid(row=0, column=col, sticky="ew")
+
 
 def show_dashboard():
-    global content_canvas, content_frame, header_title, header_subtitle, add_button, search_var, sidebar_buttons, sort_var
-    clear_window()
-    root.configure(bg=BG_MAIN)
+    global search_var, sort_var, sidebar_buttons
+    clear_window(); root.configure(bg=BG_MAIN)
+    sidebar = tk.Frame(root, bg=BG_SIDEBAR, width=260); sidebar.pack(side="left", fill="y"); sidebar.pack_propagate(False)
+    main = tk.Frame(root, bg=BG_MAIN); main.pack(side="right", fill="both", expand=True)
+    sidebar_buttons = {}; search_var = tk.StringVar(); sort_var = tk.StringVar(value="Name (A-Z)")
+    build_sidebar(sidebar); build_main_area(main); bind_dashboard_shortcuts(); load_category(current_category)
 
-    sidebar = tk.Frame(root, bg=BG_SIDEBAR, width=260)
-    sidebar.pack(side="left", fill="y")
-    sidebar.pack_propagate(False)
 
-    main = tk.Frame(root, bg=BG_MAIN)
-    main.pack(side="right", fill="both", expand=True)
+def bind_dashboard_shortcuts():
+    root.bind("<Control-s>", lambda _event: open_form_popup("Edit", selected_record_id) if selected_record_id else open_form_popup("Add"))
+    root.bind("<Delete>", lambda _event: confirm_delete(selected_record_id) if selected_record_id else None)
 
-    sidebar_buttons = {}
-    search_var = tk.StringVar()
-    sort_var = tk.StringVar(value="Name (A-Z)")
-
-    build_sidebar(sidebar)
-    build_main_area(main)
-    load_category(current_category)
 
 def build_sidebar(sidebar):
     global search_entry
-    header = tk.Frame(sidebar, bg=ACCENT, height=130)
-    header.pack(fill="x")
-    header.pack_propagate(False)
-
+    header = tk.Frame(sidebar, bg=ACCENT, height=130); header.pack(fill="x"); header.pack_propagate(False)
     tk.Label(header, text="👤", font=("Segoe UI Emoji", 24), bg=ACCENT, fg="white").pack(pady=(16, 2))
-    tk.Label(header, text="CredVault", font=("Segoe UI", 15, "bold"), bg=ACCENT, fg="white").pack()
-    tk.Label(header, text="Password Manager", font=("Segoe UI", 9), bg=ACCENT, fg="#e9e5ff").pack()
-
-    search_wrap = tk.Frame(sidebar, bg=BG_SIDEBAR)
-    search_wrap.pack(fill="x", padx=16, pady=(18, 10))
+    tk.Label(header, text="CredVault", font=("Segoe UI", 15, "bold"), bg=ACCENT, fg="white").pack(); tk.Label(header, text="Password Manager", font=("Segoe UI", 9), bg=ACCENT, fg="#e9e5ff").pack()
+    search_wrap = tk.Frame(sidebar, bg=BG_SIDEBAR); search_wrap.pack(fill="x", padx=16, pady=(18, 10))
     tk.Label(search_wrap, text="Search Vault", font=("Segoe UI", 8, "bold"), bg=BG_SIDEBAR, fg=TEXT_DIM).pack(anchor="w", pady=(0, 6))
-    search_entry = create_entry(search_wrap, width=28)
-    search_entry.configure(textvariable=search_var, font=("Segoe UI", 10))
-    search_entry.pack(fill="x", ipady=8)
-    search_entry.bind("<KeyRelease>", lambda _event: render_records())
-
+    search_entry = create_entry(search_wrap, width=28); search_entry.configure(textvariable=search_var, font=("Segoe UI", 10)); search_entry.pack(fill="x", ipady=8); search_entry.bind("<KeyRelease>", lambda _event: render_records())
     tk.Label(sidebar, text="CATEGORIES", font=("Segoe UI", 8, "bold"), bg=BG_SIDEBAR, fg=TEXT_DIM).pack(anchor="w", padx=18, pady=(12, 6))
-
     for category, config in CATEGORY_CONFIG.items():
-        button = tk.Button(
-            sidebar,
-            text=f"  {config['icon']}  {config['title']}",
-            font=("Segoe UI", 11, "bold"),
-            bg=BG_SIDEBAR,
-            fg=TEXT_MUTED,
-            relief="flat",
-            anchor="w",
-            activebackground=BG_MAIN,
-            activeforeground=TEXT_MAIN,
-            command=lambda value=category: load_category(value),
-        )
-        button.pack(fill="x", padx=12, pady=5, ipady=8)
-        sidebar_buttons[category] = button
-
-    footer = tk.Frame(sidebar, bg=BG_SIDEBAR)
-    footer.pack(side="bottom", fill="x", padx=14, pady=16)
-
-    lock_row = tk.Frame(footer, bg=BG_SIDEBAR)
-    lock_row.pack(fill="x", pady=(0, 10))
-
-    tk.Button(
-        lock_row,
-        text="🔒",
-        command=show_login_screen,
-        bg=DANGER,
-        fg="white",
-        relief="flat",
-        font=("Segoe UI", 10, "bold"),
-        activebackground=ACCENT_DARK,
-        activeforeground="white",
-        width=3,  
-        height=1   
-    ).pack(side="left")
-
+        button = tk.Button(sidebar, text=f"  {config['icon']}  {config['title']}", font=("Segoe UI", 11, "bold"), bg=BG_SIDEBAR, fg=TEXT_MUTED, relief="flat", anchor="w", activebackground=BG_MAIN, activeforeground=TEXT_MAIN, command=lambda value=category: load_category(value))
+        button.pack(fill="x", padx=12, pady=5, ipady=8); sidebar_buttons[category] = button
+    footer = tk.Frame(sidebar, bg=BG_SIDEBAR); footer.pack(side="bottom", fill="x", padx=14, pady=16)
+    tk.Button(footer, text="🔒", command=show_login_screen, bg=DANGER, fg="white", relief="flat", font=("Segoe UI", 10, "bold"), activebackground=ACCENT_DARK, activeforeground="white", width=3, height=1).pack(anchor="w", pady=(0, 10))
     tk.Label(footer, text="Simple, secure, organized.", bg=BG_SIDEBAR, fg=TEXT_DIM, font=("Segoe UI", 9)).pack(anchor="w")
 
+
 def build_main_area(main):
-    global header_title, header_subtitle, add_button, content_canvas, content_frame, action_toolbar
-    topbar = tk.Frame(main, bg=BG_MAIN, padx=28, pady=22)
-    topbar.pack(fill="x")
+    global header_title, header_subtitle, add_button, content_frame, action_toolbar
+    topbar = tk.Frame(main, bg=BG_MAIN, padx=28, pady=22); topbar.pack(fill="x")
+    left = tk.Frame(topbar, bg=BG_MAIN); left.pack(side="left", fill="y")
+    header_title = tk.Label(left, text="", font=("Segoe UI", 24, "bold"), bg=BG_MAIN, fg=TEXT_MAIN); header_title.pack(anchor="w")
+    header_subtitle = tk.Label(left, text="", font=("Segoe UI", 10), bg=BG_MAIN, fg=TEXT_MUTED); header_subtitle.pack(anchor="w", pady=(2, 0))
+    right = tk.Frame(topbar, bg=BG_MAIN); right.pack(side="right", fill="y")
+    add_button = tk.Button(right, text="＋ Add Item", bg=ACCENT, fg="white", activebackground=ACCENT_DARK, activeforeground="white", relief="flat", font=("Segoe UI", 11, "bold"), command=lambda: open_form_popup("Add")); add_button.pack(anchor="e", padx=2, pady=4, ipady=8, ipadx=10)
+    toolbar_frame = tk.Frame(main, bg=BG_INPUT, padx=20, height=48, highlightthickness=1, highlightbackground=BG_BORDER); toolbar_frame.pack(fill="x", padx=24, pady=(0, 10)); toolbar_frame.pack_propagate(False)
+    tk.Label(toolbar_frame, text="📁 File Manager — Sort by:", font=("Segoe UI", 9, "bold"), bg=BG_INPUT, fg=TEXT_MUTED).pack(side="left", padx=(0, 8))
+    tk.OptionMenu(toolbar_frame, sort_var, "Name (A-Z)", "Name (Z-A)", "Newest First", "Oldest First", "ID Number", command=lambda _val: render_records()).pack(side="left")
+    action_toolbar = tk.Frame(toolbar_frame, bg=BG_INPUT); action_toolbar.pack(side="right", fill="y"); update_action_toolbar_state()
+    content_frame = make_scroll_area(main, BG_MAIN)
 
-    left = tk.Frame(topbar, bg=BG_MAIN)
-    left.pack(side="left", fill="y")
-    header_title = tk.Label(left, text="", font=("Segoe UI", 24, "bold"), bg=BG_MAIN, fg=TEXT_MAIN)
-    header_title.pack(anchor="w")
-    header_subtitle = tk.Label(left, text="", font=("Segoe UI", 10), bg=BG_MAIN, fg=TEXT_MUTED)
-    header_subtitle.pack(anchor="w", pady=(2, 0))
-
-    right = tk.Frame(topbar, bg=BG_MAIN)
-    right.pack(side="right", fill="y")
-    add_button = tk.Button(right,text="＋ Add Item",bg=ACCENT,fg="white",activebackground=ACCENT_DARK,activeforeground="white",relief="flat",font=("Segoe UI", 11, "bold"),command=lambda: open_form_popup("Add"))
-    add_button.pack(anchor="e", padx=2, pady=4, ipady=8, ipadx=10)
-
-    toolbar_frame = tk.Frame(main, bg=BG_INPUT, padx=20, height=48, highlightthickness=1, highlightbackground=BG_BORDER)
-    toolbar_frame.pack(fill="x", padx=24, pady=(0, 10))
-    toolbar_frame.pack_propagate(False)
-
-    sort_left = tk.Frame(toolbar_frame, bg=BG_INPUT)
-    sort_left.pack(side="left", fill="y")
-    tk.Label(sort_left, text="📁 File Manager — Sort by:", font=("Segoe UI", 9, "bold"), bg=BG_INPUT, fg=TEXT_MUTED).pack(side="left", padx=(0, 8))
-
-    sort_options = ["Name (A-Z)", "Name (Z-A)", "Newest First", "Oldest First", "ID Number"]
-    sort_menu = ttk.OptionMenu(sort_left, sort_var, sort_options[0], *sort_options, command=lambda _val: render_records())
-    sort_menu.pack(side="left")
-
-    action_toolbar = tk.Frame(toolbar_frame, bg=BG_INPUT)
-    action_toolbar.pack(side="right", fill="y")
-    update_action_toolbar_state()
-
-    canvas_holder = tk.Frame(main, bg=BG_MAIN)
-    canvas_holder.pack(fill="both", expand=True, padx=24, pady=(0, 20))
-
-    content_canvas = tk.Canvas(canvas_holder, bg=BG_MAIN, highlightthickness=0)
-    scrollbar = ttk.Scrollbar(canvas_holder, orient="vertical", command=content_canvas.yview)
-    content_frame = tk.Frame(content_canvas, bg=BG_MAIN)
-
-    content_frame.bind("<Configure>", lambda _event: content_canvas.configure(scrollregion=content_canvas.bbox("all")))
-    content_canvas.create_window((0, 0), window=content_frame, anchor="nw")
-    content_canvas.configure(yscrollcommand=scrollbar.set)
-
-    content_canvas.pack(side="left", fill="both", expand=True)
-    scrollbar.pack(side="right", fill="y")
 
 def update_action_toolbar_state():
-    for widget in action_toolbar.winfo_children():
-        widget.destroy()
-
+    for widget in action_toolbar.winfo_children(): widget.destroy()
     tk.Label(action_toolbar, text="Selected Actions: ", font=("Segoe UI", 9), bg=BG_INPUT, fg=TEXT_MUTED).pack(side="left", padx=(0, 6))
-
-    is_selected = selected_record_id is not None
-    normal_state = "normal" if is_selected else "disabled"
-
+    is_selected = selected_record_id is not None; normal_state = "normal" if is_selected else "disabled"
     tk.Button(action_toolbar, text="👁 View", command=lambda: open_detail_popup(selected_record_id) if is_selected else None, bg=ACCENT, fg="white", relief="flat", font=("Segoe UI", 9, "bold"), activebackground=ACCENT_DARK, activeforeground="white", state=normal_state).pack(side="left", padx=4, ipadx=8, ipady=3)
     tk.Button(action_toolbar, text="✏ Edit", command=lambda: open_form_popup("Edit", selected_record_id) if is_selected else None, bg=BG_CARD, fg=TEXT_MAIN, relief="flat", font=("Segoe UI", 9, "bold"), activebackground=BG_BORDER, activeforeground=TEXT_MAIN, state=normal_state).pack(side="left", padx=4, ipadx=8, ipady=3)
     tk.Button(action_toolbar, text="🗑 Delete", command=lambda: confirm_delete(selected_record_id) if is_selected else None, bg=DANGER, fg="white", relief="flat", font=("Segoe UI", 9, "bold"), activebackground=ACCENT_DARK, activeforeground="white", state=normal_state).pack(side="left", padx=4, ipadx=8, ipady=3)
-    tk.Button(action_toolbar,text="❌ Deselect",command=clear_selection,bg=BG_INPUT,fg=TEXT_MUTED,relief="flat",font=("Segoe UI", 9),activebackground=BG_BORDER,activeforeground=TEXT_MAIN,state=normal_state).pack(side="left", padx=(8, 0), ipadx=6, ipady=3)
+    tk.Button(action_toolbar, text="❌ Deselect", command=clear_selection, bg=BG_INPUT, fg=TEXT_MUTED, relief="flat", font=("Segoe UI", 9), activebackground=BG_BORDER, activeforeground=TEXT_MAIN, state=normal_state).pack(side="left", padx=(8, 0), ipadx=6, ipady=3)
+
 
 def clear_selection():
     global selected_record_id
-    selected_record_id = None
-    update_action_toolbar_state()
-    highlight_selected_card()
+    selected_record_id = None; update_action_toolbar_state(); highlight_selected_card()
+
 
 def highlight_selected_card():
     for rec_id, card_info in card_widgets_map.items():
-        frame = card_info["frame"]
-        accent = card_info["accent"]
-        if rec_id == selected_record_id:
-            frame.configure(highlightbackground=ACCENT, highlightthickness=2)
-            accent.configure(bg=ACCENT)
-        else:
-            frame.configure(highlightbackground=BG_BORDER, highlightthickness=1)
-            accent.configure(bg=BG_BORDER)
+        selected = rec_id == selected_record_id
+        card_info["frame"].configure(highlightbackground=ACCENT if selected else BG_BORDER, highlightthickness=2 if selected else 1)
+        card_info["accent"].configure(bg=ACCENT if selected else BG_BORDER)
+
 
 def select_card(record_id):
     global selected_record_id
-    selected_record_id = record_id
-    update_action_toolbar_state()
-    highlight_selected_card()
+    selected_record_id = record_id; update_action_toolbar_state(); highlight_selected_card()
+
 
 def category_count(category):
-    global current_user
-    connection = get_db_connection()
-    cursor = connection.cursor()
-    table = CATEGORY_CONFIG[category]["table"]
-    user_id = current_user["id"] if isinstance(current_user, dict) else current_user
-    
-    cursor.execute(f"SELECT COUNT(*) AS total FROM {table} WHERE user_id = %s", (user_id,))
-    row = cursor.fetchone()
-    connection.close()
-    return int(row[0] if row and row[0] is not None else 0)
+    return int((execute_db(f"SELECT COUNT(*) FROM {CATEGORY_CONFIG[category]['table']} WHERE user_id=%s", (current_user_id(),), fetch=True, one=True) or [0])[0])
+
 
 def update_sidebar_styles():
     for category, button in sidebar_buttons.items():
-        if category == current_category:
-            button.configure(bg=BG_INPUT, fg=TEXT_MAIN)
-        else:
-            button.configure(bg=BG_SIDEBAR, fg=TEXT_MUTED)
+        button.configure(bg=BG_INPUT if category == current_category else BG_SIDEBAR, fg=TEXT_MAIN if category == current_category else TEXT_MUTED)
+
 
 def load_category(category):
     global current_category, selected_record_id
-    current_category = category
-    selected_record_id = None
-    config = CATEGORY_CONFIG[category]
-    header_title.configure(text=config["title"])
-    header_subtitle.configure(text=f"{category_count(category)} saved items")
-    add_button.configure(command=lambda: open_form_popup("Add"))
-    update_sidebar_styles()
-    update_action_toolbar_state()
-    render_records()
+    current_category = category; selected_record_id = None
+    header_title.configure(text=CATEGORY_CONFIG[category]["title"]); header_subtitle.configure(text=f"{category_count(category)} saved items")
+    update_sidebar_styles(); update_action_toolbar_state(); render_records()
 
-def get_records(category):
-    global current_user 
-    connection = get_db_connection()
-    cursor = connection.cursor(dictionary=True)
-    table = CATEGORY_CONFIG[category]["table"]
-    
-    if isinstance(current_user, dict):
-        user_id = current_user.get("id")
-    elif isinstance(current_user, int):
-        user_id = current_user
-    else:
-        cursor.execute("SELECT id FROM users WHERE username = %s", (str(current_user),))
-        row = cursor.fetchone()
-        user_id = row["id"] if row else None
-    
-    cursor.execute(f"SELECT * FROM {table} WHERE user_id = %s", (user_id,))
-    rows = cursor.fetchall()
-    connection.close()
-    
-    records = [normalize_record(category, row) for row in rows]
-    sort_choice = sort_var.get() if sort_var else "Name (A-Z)"
-    config = CATEGORY_CONFIG[category]
-    title_key = config["summary"][0]
-
-    if sort_choice == "Name (A-Z)":
-        records.sort(key=lambda x: str(x.get(title_key, "")).lower())
-    elif sort_choice == "Name (Z-A)":
-        records.sort(key=lambda x: str(x.get(title_key, "")).lower(), reverse=True)
-    elif sort_choice == "Newest First":
-        records.sort(key=lambda x: int(x.get("id", 0)), reverse=True)
-    elif sort_choice == "Oldest First":
-        records.sort(key=lambda x: int(x.get("id", 0)))
-    elif sort_choice == "ID Number":
-        records.sort(key=lambda x: int(x.get("id", 0)))
-
-    return records
 
 def normalize_record(category, row):
-    record = dict(row)
+    record = dict(row or {})
     for field in CATEGORY_CONFIG[category]["fields"]:
-        key = field["key"]
-        value = record.get(key)
-        if key == "mobile" and not value and record.get("phone"):
-            value = record.get("phone")
-        if value is None:
-            record[key] = ""
-        elif is_secret(field) and field.get("store") == "encoded":
-            record[key] = decode_text(value)
-        else:
-            record[key] = value
+        key = field["key"]; value = record.get(key)
+        record[key] = decode_text(value) if value is not None and field.get("store") == "encoded" else (value or "")
     return record
 
+
+def get_records(category):
+    rows = execute_db(f"SELECT * FROM {CATEGORY_CONFIG[category]['table']} WHERE user_id=%s", (current_user_id(),), fetch=True, dictionary=True)
+    records = [normalize_record(category, row) for row in rows]
+    title_key = CATEGORY_CONFIG[category]["summary"][0]; sort_choice = sort_var.get() if sort_var else "Name (A-Z)"
+    reverse = sort_choice in ("Name (Z-A)", "Newest First")
+    key_func = (lambda x: int(x.get("id", 0))) if sort_choice in ("Newest First", "Oldest First", "ID Number") else (lambda x: str(x.get(title_key, "")).lower())
+    records.sort(key=key_func, reverse=reverse); return records
+
+
 def filtered_records():
-    query = search_var.get().strip().lower() if search_var else ""
-    records = get_records(current_category)
-    if not query:
-        return records
-    filtered = []
-    for record in records:
-        searchable = " ".join(str(value) for value in record.values() if value)
-        if query in searchable.lower():
-            filtered.append(record)
-    return filtered
+    query = search_var.get().strip().lower() if search_var else ""; records = get_records(current_category)
+    if not query: return records
+    searchable_keys = [f["key"] for f in CATEGORY_CONFIG[current_category]["fields"] if not is_secret(f)]
+    return [record for record in records if query in " ".join(str(record.get(key, "")) for key in searchable_keys).lower()]
+
+
+def mask_value(value): return "•" * len((value or "").strip()) if value else "-"
+
+
+def preview_text(category, record):
+    if category == "cards" and record.get("number"): return mask_value(record.get("number"))
+    values = [record.get(key) for key in CATEGORY_CONFIG[category]["summary"] if record.get(key)]
+    return values[0] if len(values) == 1 else values[1] if len(values) > 1 else "No details yet"
+
 
 def render_records():
     global card_widgets_map
-    card_widgets_map = {}
-
-    for widget in content_frame.winfo_children():
-        widget.destroy()
-
-    records = filtered_records()
+    card_widgets_map = {}; records = filtered_records(); state = scroll_state.get(content_frame); state.update({"items": records, "renderer": render_records, "page": 12})
+    max_offset = max(0, len(records) - state["page"]); state["offset"] = min(state["offset"], max_offset)
+    for widget in content_frame.winfo_children(): widget.destroy()
     if not records:
-        empty = tk.Frame(content_frame, bg=BG_CARD, highlightthickness=1, highlightbackground=BG_BORDER)
-        empty.pack(fill="both", expand=True, padx=12, pady=12)
-        tk.Label(empty, text="No items found", font=("Segoe UI", 16, "bold"), bg=BG_CARD, fg=TEXT_MAIN).pack(pady=(42, 6))
-        tk.Label(empty, text="Add a record or try a different search term.", font=("Segoe UI", 10), bg=BG_CARD, fg=TEXT_MUTED).pack(pady=(0, 42))
-        return
+        empty = tk.Frame(content_frame, bg=BG_CARD, highlightthickness=1, highlightbackground=BG_BORDER); empty.pack(fill="both", expand=True, padx=12, pady=12)
+        tk.Label(empty, text="No items found", font=("Segoe UI", 16, "bold"), bg=BG_CARD, fg=TEXT_MAIN).pack(pady=(42, 6)); tk.Label(empty, text="Add a record or try a different search term.", font=("Segoe UI", 10), bg=BG_CARD, fg=TEXT_MUTED).pack(pady=(0, 42)); return
+    content_frame.grid_columnconfigure(0, weight=1); content_frame.grid_columnconfigure(1, weight=1)
+    for index, record in enumerate(records[state["offset"]:state["offset"] + state["page"]]):
+        render_card(record, index // 2, index % 2)
+    if len(records) > state["page"]:
+        tk.Label(content_frame, text=f"Mouse wheel to scroll • Showing {state['offset'] + 1}-{min(len(records), state['offset'] + state['page'])} of {len(records)}", bg=BG_MAIN, fg=TEXT_DIM, font=("Segoe UI", 9)).grid(row=99, column=0, columnspan=2, pady=8)
 
-    content_frame.grid_columnconfigure(0, weight=1)
-    content_frame.grid_columnconfigure(1, weight=1)
-
-    for index, record in enumerate(records):
-        row = index // 2
-        column = index % 2
-        render_card(record, row, column)
 
 def render_card(record, row, column):
-    config = CATEGORY_CONFIG[current_category]
-    title_key = config["summary"][0]
-    title = record.get(title_key) or "Untitled"
-    subtitle = preview_text(current_category, record)
-    record_id = record["id"]
-
-    card = tk.Frame(content_frame, bg=BG_CARD, highlightthickness=1, highlightbackground=BG_BORDER, cursor="hand2")
-    card.grid(row=row, column=column, sticky="nsew", padx=12, pady=12)
-    card.grid_columnconfigure(1, weight=1)
-
-    accent = tk.Frame(card, bg=BG_BORDER, width=5)
-    accent.pack(side="left", fill="y")
-
-    body = tk.Frame(card, bg=BG_CARD, padx=18, pady=16)
-    body.pack(side="left", fill="both", expand=True)
-    body.grid_columnconfigure(1, weight=1)
-
-    icon_box = tk.Frame(body, bg="#262247", width=46, height=46)
-    icon_box.grid(row=0, column=0, rowspan=2, sticky="w")
-    icon_box.pack_propagate(False)
+    config = CATEGORY_CONFIG[current_category]; title = record.get(config["summary"][0]) or "Untitled"; record_id = record["id"]
+    card = tk.Frame(content_frame, bg=BG_CARD, highlightthickness=1, highlightbackground=BG_BORDER, cursor="hand2"); card.grid(row=row, column=column, sticky="nsew", padx=12, pady=12); card.grid_columnconfigure(1, weight=1)
+    accent = tk.Frame(card, bg=BG_BORDER, width=5); accent.pack(side="left", fill="y")
+    body = tk.Frame(card, bg=BG_CARD, padx=18, pady=16); body.pack(side="left", fill="both", expand=True); body.grid_columnconfigure(1, weight=1)
+    icon_box = tk.Frame(body, bg="#262247", width=46, height=46); icon_box.grid(row=0, column=0, rowspan=2, sticky="w"); icon_box.pack_propagate(False)
     tk.Label(icon_box, text=config["icon"], font=("Segoe UI Emoji", 18), bg="#262247", fg="#c7baff").pack(expand=True)
-
-    text_wrap = tk.Frame(body, bg=BG_CARD)
-    text_wrap.grid(row=0, column=1, sticky="ew", padx=(14, 0))
+    text_wrap = tk.Frame(body, bg=BG_CARD); text_wrap.grid(row=0, column=1, sticky="ew", padx=(14, 0))
     tk.Label(text_wrap, text=title, font=("Segoe UI", 13, "bold"), bg=BG_CARD, fg=TEXT_MAIN, anchor="w").pack(anchor="w")
-    tk.Label(text_wrap, text=subtitle, font=("Segoe UI", 10), bg=BG_CARD, fg=TEXT_MUTED, anchor="w").pack(anchor="w", pady=(2, 0))
-
-    footer = tk.Frame(body, bg=BG_CARD)
-    footer.grid(row=1, column=1, sticky="ew", padx=(14, 0), pady=(14, 0))
+    tk.Label(text_wrap, text=preview_text(current_category, record), font=("Segoe UI", 10), bg=BG_CARD, fg=TEXT_MUTED, anchor="w").pack(anchor="w", pady=(2, 0))
+    footer = tk.Frame(body, bg=BG_CARD); footer.grid(row=1, column=1, sticky="ew", padx=(14, 0), pady=(14, 0))
     tk.Label(footer, text=f"ID {record_id} • Click to select", bg=BG_CARD, fg=TEXT_DIM, font=("Segoe UI", 8, "bold")).pack(side="left")
-    
     card_widgets_map[record_id] = {"frame": card, "accent": accent}
-
-    def on_card_click(_event, rid=record_id):
-        select_card(rid)
-
     for widget_item in [card, body, text_wrap, icon_box, footer]:
-        widget_item.bind("<Button-1>", on_card_click)
+        widget_item.bind("<Button-1>", lambda _event, rid=record_id: select_card(rid))
+        widget_item.bind("<Enter>", lambda _event, c=card: c.configure(bg=SELECTION_BG))
+        widget_item.bind("<Leave>", lambda _event, c=card: c.configure(bg=BG_CARD))
+    highlight_selected_card()
 
-    if record_id == selected_record_id:
-        card.configure(highlightbackground=ACCENT, highlightthickness=2)
-        accent.configure(bg=ACCENT)
 
 def get_record_by_id(category, record_id):
-    connection = get_db_connection()
-    cursor = connection.cursor(dictionary=True)
-    table = CATEGORY_CONFIG[category]["table"]
-    cursor.execute(f"SELECT * FROM {table} WHERE id=%s", (record_id,))
-    row = cursor.fetchone()
-    connection.close()
+    row = execute_db(f"SELECT * FROM {CATEGORY_CONFIG[category]['table']} WHERE id=%s AND user_id=%s", (record_id, current_user_id()), fetch=True, one=True, dictionary=True)
     return normalize_record(category, row) if row else None
+
+
+def build_readonly_row(parent, field, value):
+    row = tk.Frame(parent, bg=BG_CARD); row.pack(fill="x", pady=(0, 10))
+    tk.Label(row, text=field["label"].upper(), font=("Segoe UI", 8, "bold"), bg=BG_CARD, fg=TEXT_MUTED).pack(anchor="w", pady=(0, 4))
+    if is_multiline(field):
+        box = create_text(row, value=value or "-", height=4); box.configure(state="disabled"); box.pack(fill="x"); return
+    value_row = tk.Frame(row, bg=BG_CARD); value_row.pack(fill="x"); value_row.grid_columnconfigure(1, weight=1)
+    entry = create_entry(value_row, value=mask_value(value) if is_secret(field) else value or "-", readonly=True); entry.grid(row=0, column=1, sticky="ew", ipady=7)
+    if is_secret(field):
+        state = {"shown": False}
+        def toggle_secret():
+            state["shown"] = not state["shown"]; entry.configure(state="normal"); entry.delete(0, "end"); entry.insert(0, value if state["shown"] else mask_value(value)); entry.configure(state="readonly"); toggle_button.configure(text="👁 Hide" if state["shown"] else "👁 View")
+        toggle_button = tk.Button(value_row, text="👁 View", command=toggle_secret, bg=BG_INPUT, fg=TEXT_MAIN, activebackground=BG_BORDER, activeforeground=TEXT_MAIN, relief="flat", font=("Segoe UI", 9, "bold")); toggle_button.grid(row=0, column=0, padx=(0, 8), ipadx=8, ipady=4, sticky="w")
+        tk.Button(value_row, text="Copy", command=lambda text=value: copy_to_clipboard(text), bg=BG_CARD, fg=TEXT_MAIN, activebackground=BG_CARD, activeforeground=TEXT_MAIN, relief="flat", font=("Segoe UI", 9, "bold")).grid(row=0, column=2, padx=(8, 0), ipadx=8, ipady=4, sticky="e")
+
+
+def copy_to_clipboard(value):
+    if value:
+        root.clipboard_clear(); root.clipboard_append(value); root.update(); messagebox.showinfo("CredVault", "Copied to clipboard.")
+
 
 def open_detail_popup(record_id):
     record = get_record_by_id(current_category, record_id)
-    if not record:
-        messagebox.showerror("CredVault", "Record not found.")
-        return
-
-    config = CATEGORY_CONFIG[current_category]
-    root.withdraw()
-
-    popup = tk.Toplevel(root)
-    popup.title(config["title"])
-    popup.configure(bg=BG_CARD)
-    popup.attributes('-fullscreen', True)
-
-    def close_popup():
-        popup.destroy()
-        root.deiconify() 
-        
+    if not record: messagebox.showerror("CredVault", "Record not found."); return
+    config = CATEGORY_CONFIG[current_category]; root.withdraw(); popup = tk.Toplevel(root); popup.title(config["title"]); popup.configure(bg=BG_CARD); popup.attributes('-fullscreen', True)
+    def close_popup(): popup.destroy(); root.deiconify()
     popup.protocol("WM_DELETE_WINDOW", close_popup)
-
-    header = tk.Frame(popup, bg=BG_CARD, padx=26, pady=24)
-    header.pack(fill="x")
-
+    header = tk.Frame(popup, bg=BG_CARD, padx=26, pady=24); header.pack(fill="x")
     tk.Label(header, text=record.get(config["summary"][0]) or config["title"], font=("Segoe UI", 20, "bold"), bg=BG_CARD, fg=TEXT_MAIN).pack(anchor="w")
-    tk.Label(header, text=f"Record ID {record['id']}", font=("Segoe UI", 10), bg=BG_CARD, fg=TEXT_MUTED).pack(anchor="w", pady=(3, 0))
-
-    separator = tk.Frame(popup, bg=BG_BORDER, height=1)
-    separator.pack(fill="x")
-
-    scroll_canvas = tk.Canvas(popup, bg=BG_CARD, highlightthickness=0)
-    scroll_bar = ttk.Scrollbar(popup, orient="vertical", command=scroll_canvas.yview)
-
-    details_frame = tk.Frame(scroll_canvas, bg=BG_CARD)
-    details_frame.bind("<Configure>", lambda _event: scroll_canvas.configure(scrollregion=scroll_canvas.bbox("all")))
-
-    scroll_canvas.create_window((0, 0), window=details_frame, anchor="nw")
-    scroll_canvas.configure(yscrollcommand=scroll_bar.set)
-
-    scroll_canvas.pack(side="left", fill="both", expand=True)
-    scroll_bar.pack(side="right", fill="y")
-
+    tk.Label(header, text=f"Record ID {record['id']}", font=("Segoe UI", 10), bg=BG_CARD, fg=TEXT_MUTED).pack(anchor="w", pady=(3, 0)); tk.Frame(popup, bg=BG_BORDER, height=1).pack(fill="x")
+    details_frame = make_scroll_area(popup, BG_CARD)
     for section_title, keys in config["sections"]:
-        section_frame = tk.Frame(details_frame, bg=BG_CARD, padx=26, pady=14)
-        section_frame.pack(fill="x", pady=(0, 8))
-
+        section_frame = tk.Frame(details_frame, bg=BG_CARD, padx=26, pady=14); section_frame.pack(fill="x", pady=(0, 8))
         tk.Label(section_frame, text=section_title.upper(), font=("Segoe UI", 8, "bold"), bg=BG_CARD, fg=TEXT_DIM).pack(anchor="w", pady=(0, 10))
-
         for key in keys:
-            field = next(
-                field for field in config["fields"]
-                if field["key"] == key
-            )
-            value = record.get(key, "")
-            build_readonly_row(section_frame, field, value)
-
-    action_row = tk.Frame(popup, bg=BG_CARD, padx=24, pady=18)
-    action_row.pack(fill="x", side="bottom")
-
+            build_readonly_row(section_frame, next(field for field in config["fields"] if field["key"] == key), record.get(key, ""))
+    action_row = tk.Frame(popup, bg=BG_CARD, padx=24, pady=18); action_row.pack(fill="x", side="bottom")
     tk.Button(action_row, text="Close", command=close_popup, bg=BG_INPUT, fg=TEXT_MAIN, relief="flat", font=("Segoe UI", 10, "bold")).pack(side="left", ipadx=12, ipady=6, padx=(0, 8))
-    tk.Button(action_row, text="Edit", command=lambda: switch_to_edit(popup, record_id), bg=ACCENT, fg="white", relief="flat", font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 10), ipadx=12, ipady=6)
-    tk.Button(action_row,text="Delete",command=lambda: confirm_delete(record_id, popup),bg=DANGER,fg="white",relief="flat",font=("Segoe UI", 10, "bold")).pack(side="right", ipadx=12, ipady=6, padx=(8, 0))
+    tk.Button(action_row, text="Edit", command=lambda: (popup.destroy(), open_form_popup("Edit", record_id)), bg=ACCENT, fg="white", relief="flat", font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 10), ipadx=12, ipady=6)
+    tk.Button(action_row, text="Delete", command=lambda: confirm_delete(record_id, popup), bg=DANGER, fg="white", relief="flat", font=("Segoe UI", 10, "bold")).pack(side="right", ipadx=12, ipady=6, padx=(8, 0))
 
-def build_readonly_row(parent, field, value):
-    row = tk.Frame(parent, bg=BG_CARD)
-    row.pack(fill="x", pady=(0, 10))
-    tk.Label(row, text=field["label"].upper(), font=("Segoe UI", 8, "bold"), bg=BG_CARD, fg=TEXT_MUTED).pack(anchor="w", pady=(0, 4))
-
-    if is_multiline(field):
-        box = create_text(row, value=value or "-", height=4)
-        box.configure(state="disabled")
-        box.pack(fill="x")
-        return
-
-    if is_secret(field):
-        value_row = tk.Frame(row, bg=BG_CARD)
-        value_row.pack(fill="x")
-        value_row.grid_columnconfigure(1, weight=1)
-        reveal_state = {"shown": False}
-
-        entry_value = mask_value(value)
-        entry = create_entry(value_row, value=entry_value, readonly=True)
-        entry.grid(row=0, column=1, sticky="ew", ipady=7)
-
-        def toggle_secret():
-            reveal_state["shown"] = not reveal_state["shown"]
-            entry.configure(state="normal")
-            entry.delete(0, "end")
-            entry.insert(0, value if reveal_state["shown"] else mask_value(value))
-            entry.configure(state="readonly")
-            toggle_button.configure(text="👁 Hide" if reveal_state["shown"] else "👁 View")
-
-        toggle_button = tk.Button(value_row, text="👁 View", command=toggle_secret, bg=BG_INPUT, fg=TEXT_MAIN, activebackground=BG_BORDER, activeforeground=TEXT_MAIN, relief="flat", font=("Segoe UI", 9, "bold"))
-        toggle_button.grid(row=0, column=0, padx=(0, 8), ipadx=8, ipady=4, sticky="w")
-
-        copy_button = tk.Button(value_row, text="Copy", command=lambda text=value: copy_to_clipboard(text), bg=BG_CARD, fg=TEXT_MAIN, activebackground=BG_CARD, activeforeground=TEXT_MAIN, relief="flat", font=("Segoe UI", 9, "bold"))
-        copy_button.grid(row=0, column=2, padx=(8, 0), ipadx=8, ipady=4, sticky="e")
-        return
-
-    value_row = tk.Frame(row, bg=BG_CARD)
-    value_row.pack(fill="x")
-    entry = create_entry(value_row, value=value or "-", readonly=True)
-    entry.pack(fill="x", ipady=7)
-
-def copy_to_clipboard(value):
-    if not value:
-        return
-    root.clipboard_clear()
-    root.clipboard_append(value)
-    root.update()
-    messagebox.showinfo("CredVault", "Copied to clipboard.")
-
-def switch_to_edit(popup, record_id):
-    popup.destroy()
-    open_form_popup("Edit", record_id)
 
 def confirm_delete(record_id, popup=None):
-    if not messagebox.askyesno("CredVault", "Delete this item?"):
-        return
-    delete_record(record_id)
-    if popup is not None:
-        popup.destroy()
-        root.deiconify()
-        
+    if record_id and messagebox.askyesno("CredVault", "Delete this item?"):
+        delete_record(record_id)
+        if popup is not None: popup.destroy(); root.deiconify()
+
+
 def delete_record(record_id):
     global selected_record_id
-    connection = get_db_connection()
-    cursor = connection.cursor()
-    table = CATEGORY_CONFIG[current_category]["table"]
-    cursor.execute(f"DELETE FROM {table} WHERE id=%s", (record_id,))
-    connection.commit()
-    connection.close()
-    if selected_record_id == record_id:
-        selected_record_id = None
-    update_action_toolbar_state()
-    render_records()
-    header_subtitle.configure(text=f"{category_count(current_category)} saved items")
+    try:
+        execute_db(f"DELETE FROM {CATEGORY_CONFIG[current_category]['table']} WHERE id=%s AND user_id=%s", (record_id, current_user_id()), commit=True)
+        if selected_record_id == record_id: selected_record_id = None
+        update_action_toolbar_state(); render_records(); header_subtitle.configure(text=f"{category_count(current_category)} saved items")
+    except Exception as exc:
+        messagebox.showerror("CredVault", f"Could not delete record: {exc}")
+
 
 def field_widget(parent, field, value=""):
     tk.Label(parent, text=field["label"].upper(), font=("Segoe UI", 8, "bold"), bg=BG_CARD, fg=TEXT_MUTED).pack(anchor="w", pady=(12, 4))
-
     if is_multiline(field):
-        text = create_text(parent, value=value)
-        text.pack(fill="x", ipady=6)
-        return text
-
+        text = create_text(parent, value=value); text.pack(fill="x", ipady=6); return text
+    row = tk.Frame(parent, bg=BG_CARD); row.pack(fill="x"); row.grid_columnconfigure(1, weight=1)
+    entry = create_entry(row, value=value, show="*" if is_secret(field) else "", width=1); entry.grid(row=0, column=1, sticky="ew", ipady=8)
     if is_secret(field):
-        row = tk.Frame(parent, bg=BG_CARD)
-        row.pack(fill="x")
-        row.grid_columnconfigure(1, weight=1)
-        toggle_state = {"shown": False}
-        entry = create_entry(row, value=value, show="*", width=1)
-        entry.grid(row=0, column=1, sticky="ew", ipady=8)
-
-        def toggle_show():
-            toggle_state["shown"] = not toggle_state["shown"]
-            entry.configure(show="" if toggle_state["shown"] else "*")
-            toggle_button.configure(text="👁 Hide" if toggle_state["shown"] else "👁 View")
-
-        toggle_button = tk.Button(row,text="👁 View",command=toggle_show,bg=BG_INPUT,fg=TEXT_MAIN,relief="flat",font=("Segoe UI", 9, "bold"))
-        toggle_button.grid(row=0, column=0, padx=(0, 8), ipadx=8, ipady=4)
-
+        state = {"shown": False}
+        def toggle_show(): state["shown"] = not state["shown"]; entry.configure(show="" if state["shown"] else "*"); toggle_button.configure(text="👁 Hide" if state["shown"] else "👁 View")
+        toggle_button = tk.Button(row, text="👁 View", command=toggle_show, bg=BG_INPUT, fg=TEXT_MAIN, relief="flat", font=("Segoe UI", 9, "bold")); toggle_button.grid(row=0, column=0, padx=(0, 8), ipadx=8, ipady=4)
         if field["key"] in ("password", "net_banking_password"):
-            def generate_into_entry():
-                password = pass_gen()
-                entry.delete(0, tk.END)
-                entry.insert(0, password)
-
-            pass_btn = tk.Button(row,text="🔑",command=generate_into_entry,bg=BG_INPUT,fg=TEXT_MAIN,activebackground=BG_BORDER,activeforeground=TEXT_MAIN,relief="flat",font=("Segoe UI", 9, "bold"))
-            pass_btn.grid(row=0,column=2,padx=(8, 0),ipadx=8,ipady=4)
-        return entry
-
-    row = tk.Frame(parent, bg=BG_CARD)
-    row.pack(fill="x")
-    entry = create_entry(row, value=value)
-    entry.pack(fill="x", ipady=8)
+            tk.Button(row, text="🔑", command=lambda: (entry.delete(0, tk.END), entry.insert(0, pass_gen())), bg=BG_INPUT, fg=TEXT_MAIN, activebackground=BG_BORDER, activeforeground=TEXT_MAIN, relief="flat", font=("Segoe UI", 9, "bold")).grid(row=0, column=2, padx=(8, 0), ipadx=8, ipady=4)
     return entry
 
+
 def open_form_popup(mode, record_id=None):
-    config = CATEGORY_CONFIG[current_category]
-    record = get_record_by_id(current_category, record_id) if record_id else {}
-
-    root.withdraw() 
-
-    popup = tk.Toplevel(root)
-    popup.title(f"{mode} {config['singular']}")
-    popup.attributes('-fullscreen',True)
-    popup.configure(bg=BG_CARD)
-
-    def close_form():
-        popup.destroy()
-        root.deiconify()
-
+    config = CATEGORY_CONFIG[current_category]; record = get_record_by_id(current_category, record_id) if record_id else {}
+    root.withdraw(); popup = tk.Toplevel(root); popup.title(f"{mode} {config['singular']}"); popup.attributes('-fullscreen', True); popup.configure(bg=BG_CARD)
+    def close_form(): popup.destroy(); root.deiconify()
     popup.protocol("WM_DELETE_WINDOW", close_form)
-
-    header = tk.Frame(popup, bg=BG_CARD, padx=26, pady=22)
-    header.pack(fill="x")
+    header = tk.Frame(popup, bg=BG_CARD, padx=26, pady=22); header.pack(fill="x")
     tk.Label(header, text=f"{mode} {config['title']}", font=("Segoe UI", 20, "bold"), bg=BG_CARD, fg=TEXT_MAIN).pack(anchor="w")
-    tk.Label(header, text="Use the form below to store secure information.", font=("Segoe UI", 10), bg=BG_CARD, fg=TEXT_MUTED).pack(anchor="w", pady=(4, 0))
-
-    separator = tk.Frame(popup, bg=BG_BORDER, height=1)
-    separator.pack(fill="x")
-
-    scroll_canvas = tk.Canvas(popup, bg=BG_CARD, highlightthickness=0)
-    scroll_bar = ttk.Scrollbar(popup, orient="vertical", command=scroll_canvas.yview)
-    form_frame = tk.Frame(scroll_canvas, bg=BG_CARD, padx=26, pady=20)
-    
-    form_frame.bind("<Configure>", lambda _event: scroll_canvas.configure(scrollregion=scroll_canvas.bbox("all")))
-    scroll_canvas.create_window((0, 0), window=form_frame, anchor="nw")
-    scroll_canvas.configure(yscrollcommand=scroll_bar.set)
-    
-    scroll_canvas.pack(side="left", fill="both", expand=True)
-    scroll_bar.pack(side="right", fill="y")
-
+    tk.Label(header, text="Use the form below to store secure information.", font=("Segoe UI", 10), bg=BG_CARD, fg=TEXT_MUTED).pack(anchor="w", pady=(4, 0)); tk.Frame(popup, bg=BG_BORDER, height=1).pack(fill="x")
+    form_frame = make_scroll_area(popup, BG_CARD); form_frame.configure(padx=26, pady=20)
     widgets = {}
     for section_title, keys in config["sections"]:
-        section = tk.Frame(form_frame, bg=BG_CARD)
-        section.pack(fill="x", pady=(0, 12))
+        section = tk.Frame(form_frame, bg=BG_CARD); section.pack(fill="x", pady=(0, 12))
         tk.Label(section, text=section_title.upper(), font=("Segoe UI", 8, "bold"), bg=BG_CARD, fg=TEXT_DIM).pack(anchor="w", pady=(0, 8))
-        
-        section_fields = tk.Frame(section, bg=BG_CARD)
-        section_fields.pack(fill="x")
+        section_fields = tk.Frame(section, bg=BG_CARD); section_fields.pack(fill="x")
         for key in keys:
-            field = next(field for field in config["fields"] if field["key"] == key)
-            widgets[key] = field_widget(section_fields, field, record.get(key, "") if record else "")
-
+            field = next(field for field in config["fields"] if field["key"] == key); widgets[key] = field_widget(section_fields, field, record.get(key, "") if record else "")
     def save_record():
-        global current_user
-        
-        connection = get_db_connection()
-        cursor = connection.cursor(dictionary=True)
-        
-        if isinstance(current_user, dict):
-            user_id = current_user.get("id")
-        elif isinstance(current_user, int):
-            user_id = current_user
-        else:
-            cursor.execute("SELECT id FROM users WHERE username = %s", (str(current_user),))
-            row = cursor.fetchone()
-            user_id = row["id"] if row else None
-
-        payload = []
+        values = {}
         for field in config["fields"]:
-            widget = widgets[field["key"]]
-            if is_multiline(field):
-                value = widget.get("1.0", "end").strip()
+            widget = widgets[field["key"]]; values[field["key"]] = widget.get("1.0", "end").strip() if is_multiline(field) else widget.get().strip()
+        error = validate_payload(config, values)
+        if error: messagebox.showerror("CredVault", error); return
+        payload = [encode_text(values[field["key"]]) if field.get("store") == "encoded" else values[field["key"]] for field in config["fields"]]
+        try:
+            table = config["table"]
+            if mode == "Add":
+                columns = "user_id, " + ", ".join(field["key"] for field in config["fields"]); placeholders = "%s, " + ", ".join(["%s"] * len(config["fields"]))
+                execute_db(f"INSERT INTO {table} ({columns}) VALUES ({placeholders})", [current_user_id()] + payload, commit=True)
             else:
-                value = widget.get().strip()
-            if field.get("store") == "encoded":
-                value = encode_text(value)
-            payload.append(value)
-
-        table = config["table"]
-        
-        if mode == "Add":
-            columns = "user_id, " + ", ".join(field["key"] for field in config["fields"])
-            placeholders = "%s, " + ", ".join(["%s"] * len(config["fields"]))
-            cursor.execute(f"INSERT INTO {table} ({columns}) VALUES ({placeholders})", [user_id] + payload)
-        else:
-            assignments = ", ".join(f"{field['key']}=%s" for field in config["fields"])
-            cursor.execute(f"UPDATE {table} SET {assignments} WHERE id=%s AND user_id=%s", payload + [record_id, user_id])
-
-        connection.commit()
-        connection.close()
-        popup.destroy()
-        root.deiconify() 
-        
-        render_records()
-        header_subtitle.configure(text=f"{category_count(current_category)} saved items")
-
-    action_row = tk.Frame(popup, bg=BG_CARD, padx=24, pady=18)
-    action_row.pack(fill="x", side="bottom")
-    
+                assignments = ", ".join(f"{field['key']}=%s" for field in config["fields"])
+                execute_db(f"UPDATE {table} SET {assignments} WHERE id=%s AND user_id=%s", payload + [record_id, current_user_id()], commit=True)
+            popup.destroy(); root.deiconify(); render_records(); header_subtitle.configure(text=f"{category_count(current_category)} saved items")
+        except Exception as exc:
+            messagebox.showerror("CredVault", f"Could not save record: {exc}")
+    popup.bind("<Return>", lambda _event: save_record()); popup.bind("<Control-s>", lambda _event: save_record())
+    action_row = tk.Frame(popup, bg=BG_CARD, padx=24, pady=18); action_row.pack(fill="x", side="bottom")
     tk.Button(action_row, text="Cancel", command=close_form, bg=BG_INPUT, fg=TEXT_MAIN, relief="flat", font=("Segoe UI", 10, "bold")).pack(side="left", ipadx=12, ipady=6)
-
-    right_buttons = tk.Frame(action_row, bg=BG_CARD)
-    right_buttons.pack(side="right")
-
+    right_buttons = tk.Frame(action_row, bg=BG_CARD); right_buttons.pack(side="right")
     tk.Button(right_buttons, text="Save Item", command=save_record, bg=ACCENT, fg="white", activebackground=ACCENT_DARK, activeforeground="white", relief="flat", font=("Segoe UI", 10, "bold"), padx=16).pack(side="right", ipadx=12, ipady=6)
-
     if mode == "Edit":
         tk.Button(right_buttons, text="Delete", command=lambda: confirm_delete(record_id, popup), bg=DANGER, fg="white", relief="flat", font=("Segoe UI", 10, "bold")).pack(side="right", ipadx=12, ipady=6, padx=(0, 12))
 
+
 if __name__ == "__main__":
-    setup_database()
-    root = tk.Tk()
-    root.title("CredVault")
-    root.attributes("-fullscreen", True)
-    root.minsize(1100, 700)
-    root.configure(bg=BG_MAIN)
-    show_login_screen()
-    root.mainloop()
+    setup_database(); root = tk.Tk(); root.title("CredVault"); root.attributes("-fullscreen", True); root.minsize(1100, 700); root.configure(bg=BG_MAIN)
+    root.protocol("WM_DELETE_WINDOW", lambda: (finish_login_history(), root.destroy()))
+    show_login_screen(); root.mainloop()
