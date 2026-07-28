@@ -5,6 +5,10 @@ CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(100) NOT NULL UNIQUE,
     password_hash CHAR(64) NOT NULL,
+    recovery_username VARCHAR(100),
+    recovery_password_hash CHAR(64),
+    nominee_username VARCHAR(100),
+    nominee_password_hash CHAR(64),
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT chk_users_username CHECK (username REGEXP '^[A-Za-z0-9_]+$')
@@ -18,6 +22,8 @@ CREATE TABLE IF NOT EXISTS logins (
     password TEXT NOT NULL,
     uri VARCHAR(255),
     notes TEXT,
+    transferred_from VARCHAR(100),
+    source_record_id INT,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_logins_user_name (user_id, name),
@@ -36,6 +42,8 @@ CREATE TABLE IF NOT EXISTS cards (
     expiry VARCHAR(20) NOT NULL,
     cvv TEXT NOT NULL,
     notes TEXT,
+    transferred_from VARCHAR(100),
+    source_record_id INT,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_cards_user_name (user_id, card_name),
@@ -64,6 +72,8 @@ CREATE TABLE IF NOT EXISTS identities (
     net_banking_password TEXT,
     linked_card VARCHAR(120),
     notes TEXT,
+    transferred_from VARCHAR(100),
+    source_record_id INT,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_identities_email (email),
@@ -90,4 +100,18 @@ CREATE TABLE IF NOT EXISTS login_history (
     INDEX idx_login_history_status (status),
     CONSTRAINT fk_login_history_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     CONSTRAINT chk_login_history_status CHECK (status IN ('Active', 'Logged Out', 'Failed'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+CREATE TABLE IF NOT EXISTS transfer_tracking (
+    transfer_id INT AUTO_INCREMENT PRIMARY KEY,
+    owner_id INT NOT NULL,
+    nominee_id INT NOT NULL,
+    category VARCHAR(40) NOT NULL,
+    source_record_id INT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_transfer (owner_id, nominee_id, category, source_record_id),
+    INDEX idx_transfer_nominee (nominee_id),
+    CONSTRAINT fk_transfer_owner FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_transfer_nominee FOREIGN KEY (nominee_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
